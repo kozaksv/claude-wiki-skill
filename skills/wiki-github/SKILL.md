@@ -77,7 +77,9 @@ repositories, local home directories, symlink targets, or submodules.
 3. If no valid pointer is found, check `docs/wiki/index.md` relative to the
    nearest pointer-bearing directory, the selected directory, and repository
    root, de-duplicating those locations. Never create a second wiki.
-4. Read the complete index and, if present, `schema.md`. Follow project-declared
+4. When `index-outline.md` exists, read it first and fetch only the selected
+   `[Lstart-Lend]` range(s) of `index.md`; when absent, fall back read-only to
+   the complete `index.md`. Read `schema.md` if present. Follow project-declared
    starting pages (for example, a strategy page) when relevant to the request.
    Schema v4 uses `concepts/`, `entities/`, and optional `transcripts/`.
    Missing or older schema metadata does not authorize a migration. Read

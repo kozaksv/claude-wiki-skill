@@ -225,6 +225,180 @@ class WikiTests(unittest.TestCase):
                 wiki.write_batch(self.wiki, {"index.md": b"changed", "policy.json": b"{}"})
         self.assertEqual((self.root / "index.md").read_bytes(), original)
 
+    def test_outline_bounds_dedup_unreferenced_and_idempotency(self):
+        index = "\n".join([
+            "# Wiki",
+            "",
+            "## Concepts",
+            "",
+            "### Arch",
+            "- [[concepts/foo|Foo]] — primary (cross-ref [[concepts/bar]])",
+            "",
+            "### Empty",
+            "",
+            "## Other",
+            "- [Foo again](concepts/foo.md) — duplicate",
+            "- [[concepts/bar]]",
+            "",
+            wiki.START,
+            "## All pages (generated)",
+            "- [Ignored](concepts/unlisted.md)",
+            wiki.END,
+            "",
+            "## Trailing",
+            "- [[concepts/tail]]",
+            "",
+        ]) + "\n"
+        self.write("index.md", index)
+        (self.root / "concepts/topic.md").unlink()
+        self.write("concepts/foo.md", "# Foo — деталі\n")
+        self.write("concepts/bar.md", "# bar\n")
+        self.write("concepts/tail.md", "# Tail\n")
+        self.write("concepts/unlisted.md", "# Unlisted page\n")
+        self.write("standalone.md", "# Standalone\n")
+        self.write("index-outline.md", "# stale\n")
+
+        self.assertNotIn("index-outline.md", self.wiki.pages())
+        preview = self.cli("outline").stdout
+        self.assertEqual((self.root / "index-outline.md").read_text(), "# stale\n")
+        self.assertIn("## Concepts [L3-L8]\n", preview)
+        self.assertIn("### Arch [L5-L6]\nconcepts/foo.md: деталі\n", preview)
+        self.assertNotIn("### Empty", preview)
+        self.assertEqual(preview.count("concepts/foo.md"), 1)
+        self.assertIn("## Other [L10-L12]\nconcepts/bar.md\n", preview)
+        self.assertIn("## Trailing [L19-L20]\nconcepts/tail.md\n", preview)
+        self.assertIn("## concepts/\nconcepts/unlisted.md: Unlisted page\n", preview)
+        self.assertIn("## root/\nstandalone.md\n", preview)
+        self.assertNotIn("index-outline.md", preview)
+
+        self.cli("outline", "--write")
+        first = (self.root / "index-outline.md").read_bytes()
+        self.assertEqual(first.decode("utf-8"), preview)
+        self.assertFalse((self.root / "catalog.json").exists())
+        self.cli("outline", "--write")
+        self.assertEqual((self.root / "index-outline.md").read_bytes(), first)
+        self.cli("outline", "--check")
+
+    def test_outline_ignores_frontmatter_and_fenced_headings(self):
+        self.write("index.md", "\n".join([
+            "---",
+            "## Not a section",
+            "---",
+            "# Wiki",
+            "```md",
+            "## Fenced",
+            "- [[concepts/topic]]",
+            "```",
+            "## Real",
+            "- [[concepts/topic]]",
+        ]) + "\n")
+        out = self.cli("outline").stdout
+        self.assertNotIn("Not a section", out)
+        self.assertNotIn("Fenced", out)
+        self.assertIn("## Real [L9-L10]\nconcepts/topic.md\n", out)
+
+    def test_outline_title_prefix_strip_and_utf8_word_truncation(self):
+        self.assertEqual(wiki.outline_title("concepts/alpha.md", "Alpha"), "")
+        self.assertEqual(wiki.outline_title("concepts/alpha.md", "alpha — коротко"), "коротко")
+        self.assertEqual(wiki.outline_title("concepts/alpha.md", "alpha: опис"), "опис")
+        self.assertEqual(wiki.outline_title("concepts/alpha.md", "alpha - detail"), "detail")
+        long_title = "Дуже довгий заголовок сторінки про архітектуру"
+        truncated = wiki.outline_title("concepts/long.md", long_title)
+        self.assertTrue(truncated.endswith("…"))
+        self.assertLessEqual(len(truncated.encode("utf-8")), wiki.OUTLINE_TITLE_MAX_BYTES)
+        # Ensure we cut on a word boundary when spaces exist.
+        prefix = truncated[:-1]
+        self.assertTrue(long_title[len(prefix)].isspace() or prefix in long_title.split(" "))
+
+    def test_outline_vs_catalog_check_drift_semantics(self):
+        long_h1 = "# Architecture Overview And Runtime Execution Details Extended\n"
+        self.write("index.md", "# Wiki\n\n## Concepts\n- [[concepts/topic]] — Desc one\n")
+        self.write("concepts/topic.md", long_h1)
+        self.cli("outline", "--check", ok=False)
+        self.cli("catalog", "--write")
+        self.cli("outline", "--check")
+        self.cli("catalog", "--check")
+        self.cli("outline", "--check", "--write", ok=False)
+
+        # Edit past the 34-byte outline truncation cap: outline stays valid, catalog fails.
+        self.write("concepts/topic.md", "# Architecture Overview And Runtime Execution CHANGED\n")
+        self.cli("outline", "--check")
+        self.cli("catalog", "--check", ok=False)
+
+        # Same-line description edit without changing range/heading/primary link: outline stays valid.
+        self.write("concepts/topic.md", long_h1)
+        self.cli("catalog", "--write")
+        self.write("index.md", "# Wiki\n\n## Concepts\n- [[concepts/topic]] — Updated desc\n"
+                   + wiki.START + "\n" + (self.root / "index.md").read_text().split(wiki.START, 1)[1])
+        self.cli("outline", "--check")
+
+        # Range shift: outline fails.
+        self.write("index.md", "# Wiki\n\n\n## Concepts\n- [[concepts/topic]] — Updated desc\n"
+                   + wiki.START + "\n" + (self.root / "index.md").read_text().split(wiki.START, 1)[1])
+        self.cli("outline", "--check", ok=False)
+        self.cli("catalog", "--check", ok=False)
+
+        # Missing index-outline.md fails both outline --check and catalog --check.
+        self.cli("catalog", "--write")
+        (self.root / "index-outline.md").unlink()
+        self.cli("outline", "--check", ok=False)
+        self.cli("catalog", "--check", ok=False)
+
+    def test_index_section_list_slice_disambiguation_and_fallback(self):
+        index = "\n".join([
+            "# Wiki",
+            "",
+            "## Concepts",
+            "Intro line",
+            "### Arch",
+            "- [[concepts/topic]]",
+            "",
+            "### Empty",
+            "",
+            "## Notes",
+            "### Empty",
+            "Duplicate heading text",
+            "",
+            wiki.START,
+            "## All pages (generated)",
+            "- [Topic](concepts/topic.md)",
+            wiki.END,
+        ]) + "\n"
+        self.write("index.md", index)
+
+        listing = self.cli("index-section", "--list").stdout
+        self.assertEqual(listing.splitlines(), [
+            "## Concepts [L3-L8]",
+            "### Arch [L5-L6]",
+            "### Empty [L8-L8]",
+            "## Notes [L10-L12]",
+            "### Empty [L11-L12]",
+        ])
+
+        parent_slice = self.cli("index-section", "--section", "concepts").stdout
+        self.assertEqual(parent_slice, "\n".join(index.splitlines()[2:8]) + "\n")
+        self.assertNotIn(wiki.START, parent_slice)
+
+        with_prefix = self.cli("index-section", "--section", "## Concepts [L3-L8]").stdout
+        self.assertEqual(with_prefix, parent_slice)
+
+        self.cli("index-section", "--section", "Empty", ok=False)
+        disamb = self.cli("index-section", "--section", "Empty [L11-L12]").stdout
+        self.assertIn("Duplicate heading text", disamb)
+        self.cli("index-section", "--section", "Does Not Exist", ok=False)
+
+        # Read-only legacy wiki without index-outline.md or catalog.json.
+        self.assertFalse((self.root / "index-outline.md").exists())
+        self.assertFalse((self.root / "catalog.json").exists())
+
+    def test_split_history_write_updates_outline(self):
+        self.history_source()
+        self.cli("split-history", "--page", "concepts/topic.md", "--heading", "History",
+                 "--destination", "history/topic.md", "--write")
+        self.assertTrue((self.root / "index-outline.md").is_file())
+        self.cli("outline", "--check")
+        self.cli("catalog", "--check")
+
 
 class DiscoveryTests(unittest.TestCase):
     def test_partial_wiki_or_directory_index_is_not_valid_discovery(self):

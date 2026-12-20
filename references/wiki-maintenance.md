@@ -12,20 +12,42 @@ success. Query can read old Markdown without running any helper.
 python3 <skill>/scripts/wiki.py catalog --wiki docs/wiki
 python3 <skill>/scripts/wiki.py catalog --wiki docs/wiki --write
 python3 <skill>/scripts/wiki.py catalog --wiki docs/wiki --check
+python3 <skill>/scripts/wiki.py outline --wiki docs/wiki
+python3 <skill>/scripts/wiki.py outline --wiki docs/wiki --write
+python3 <skill>/scripts/wiki.py outline --wiki docs/wiki --check
+python3 <skill>/scripts/wiki.py index-section --wiki docs/wiki --list
+python3 <skill>/scripts/wiki.py index-section --wiki docs/wiki --section "Concepts"
 ```
 
-Default prints a fresh inventory without writes. `--write` generates
-`catalog.json` and a managed block in the existing `index.md`; it preserves
-curated prose and categories outside `<!-- wiki:catalog:start -->` and
-`<!-- wiki:catalog:end -->`. `--check` fails for missing/stale metadata, omitted
-pages, additions, deletions or changed content. Malformed markers are errors.
-Catalog hashes cover the actual file bytes; output has no clock timestamps,
-so regeneration is deterministic and idempotent. A catalog is a generated
-inventory, not a hand-maintained synthesis table; lint must not remove it as
-the derivable-inventory anti-pattern.
+Default `catalog` prints a fresh inventory without writes. `--write` generates
+`catalog.json`, a managed block in the existing `index.md`, and
+`index-outline.md`; it preserves curated prose and categories outside
+`<!-- wiki:catalog:start -->` and `<!-- wiki:catalog:end -->`. `--check` fails
+for missing/stale metadata, omitted pages, additions, deletions, outline drift,
+or changed content (including H1 edits past the 34-byte outline truncation cap).
+Malformed markers are errors. Catalog hashes cover the actual file bytes; output
+has no clock timestamps, so regeneration is deterministic and idempotent.
+
+`outline` previews `{wiki}/index-outline.md` by default without writes.
+`--write` atomically writes only `index-outline.md` without modifying
+`index.md` or creating `catalog.json`. `--check` compares `index-outline.md`
+byte-for-byte with the expected outline and exits `1` when missing or drifted
+(page additions/removals, visible H1 changes within 34 UTF-8 bytes, curated
+section/order/membership changes, or `[Lstart-Lend]` range shifts).
+
+`index-section` is read-only. `--list` prints all curated ATX `##`/`###`
+sections of `index.md` with their 1-based inclusive `[Lstart-Lend]` bounds
+(parent `##` covers child `###`; trailing blank lines and the `wiki:catalog`
+block are excluded). `--section "<heading>"` matches case-insensitively (with
+optional `[Lstart-Lend]` suffix) and prints the exact slice; unknown or
+ambiguous headings exit `1`.
+
+A catalog is a generated inventory, not a hand-maintained synthesis table; lint
+must not remove it as the derivable-inventory anti-pattern.
 
 Membership: all Markdown below the wiki, including custom paths, transcripts
-and `history/`, except root index/schema/log, `log/` shards and hidden paths.
+and `history/`, except root index, `index-outline.md`, schema, log, `log/`
+shards and hidden paths.
 Symlinks and special files fail inventory rather than silently producing a
 partial catalog. Section ranges cover H2 headings outside fenced code and
 frontmatter; readers must verify blob IDs before trusting stored ranges.
@@ -76,8 +98,8 @@ python3 <skill>/scripts/wiki.py split-history --wiki docs/wiki \
   --destination history/topic-2026.md
 ```
 
-Default previews both files. `--write` also refreshes catalog/index, refuses
-protected pages or existing destinations, and rolls back ordinary write
+Default previews both files. `--write` also refreshes catalog/index/outline,
+refuses protected pages or existing destinations, and rolls back ordinary write
 failures. The command retains the source H2 anchor and adds reciprocal links.
 The automatic helper is deliberately limited to simple, link-free ATX sections.
 Possible Setext underlines (`===` / `---`, including ambiguous thematic breaks)

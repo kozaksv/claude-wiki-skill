@@ -6,13 +6,18 @@ does not require the maintenance, migration, hooks, or telemetry workflows.
 
 ## Evidence before answers
 
-1. Read the complete `index.md` before answering a wiki-backed question. Read
+1. When `index-outline.md` is present, read it first to locate relevant
+   curated sections and page paths, then read only the selected `[Lstart-Lend]`
+   range(s) of `index.md` (or use `scripts/wiki.py index-section`) before
+   answering a wiki-backed question. When `index-outline.md` is absent, fall
+   back read-only to reading the complete `index.md` with no writes. Read
    `schema.md` when present to interpret the project's conventions. An injected
    marker, search excerpt, cached title, or catalog row is not a content read.
    Track which files and line ranges were actually returned, including any
-   truncation or pagination. Fetch missing index ranges before claiming READ
-   FIRST; when access prevents this, report the limitation and do not claim
-   absence of a topic or complete coverage.
+   truncation or pagination. Fetch missing selected ranges (or full `index.md`
+   in fallback mode) before claiming READ FIRST; when access prevents this,
+   report the limitation and do not claim absence of a topic or complete
+   coverage.
 2. Select the relevant pages; usually start with one to three. Resolve explicit
    paths exactly. For `[[page]]`, enumerate candidates and require a unique
    basename; for `[[path/page|label]]` and `[[page#Heading]]`, strip the alias
@@ -29,7 +34,8 @@ does not require the maintenance, migration, hooks, or telemetry workflows.
    before declaring a gap, including custom subdirectories and `history/`.
    A partial tree, authentication error, or unavailable search index does not
    establish absence. The catalog includes Markdown recursively, excluding
-   root `index.md`, `schema.md`, `log.md`, `log/` shards, and hidden paths.
+   root `index.md`, `index-outline.md`, `schema.md`, `log.md`, `log/` shards,
+   and hidden paths.
 5. Read supporting content before citing it. For large pages, read the title,
    status/correction notices and relevant sections, then follow relevant
    corrections and cross-references. Inspect section headings across the file

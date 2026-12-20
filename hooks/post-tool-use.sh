@@ -467,6 +467,9 @@ sys.stdout.write("\0".join([tool_name, cwd] + paths) + "\0")
     case "$base" in
       index.md|schema.md|log.md) continue ;;
     esac
+    case "$file_real" in
+      "$wiki_real"/index-outline.md) continue ;;
+    esac
 
     # Exclude the entire {wiki}/log/ subtree (archived log shards, e.g.
     # {wiki}/log/2026-01-01_to_2026-01-02.md — fixwave0-5): wiki-structure's
