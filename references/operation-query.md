@@ -6,8 +6,11 @@ as pwd or git status needs no wiki query.
 
 1. Select the adapter in SKILL.md: local-reader.md for a checkout, or the
    standalone wiki-github skill for a remote repository.
-2. Follow reader-core.md: read the index, resolve actual paths, retrieve the
-   relevant evidence and corrections, then answer with source citations.
+2. Follow reader-core.md: read `index-outline.md` first when present and
+   fetch only the selected `index.md` section(s) (`[Lstart-Lend]` or
+   `scripts/wiki.py index-section`), or fall back read-only to `index.md` when
+   absent; resolve actual paths, retrieve the relevant evidence and
+   corrections, then answer with source citations.
 3. Check the tree before declaring a topic missing from the wiki. Report
    incomplete access or partial reads honestly.
 4. Keep querying read-only. Do not manually bump counters, sync pointers,

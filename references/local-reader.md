@@ -11,11 +11,17 @@ Load [reader-core.md](reader-core.md), then:
 2. If no wiki resolves, inspect the requested repository's `docs/wiki/` for
    a partial wiki; distinguish failed reads from missing files. Do not init
    git, provision hooks, sync instruction files or migrate on a query.
-3. Read `index.md` and available `schema.md`, then follow the shared reading
-   contract. List paths with `rg --files` or the catalog tool when necessary.
+3. When `index-outline.md` exists, read it first, then read only the selected
+   curated section(s) of `index.md` via `[Lstart-Lend]` ranges or
+   `python3 <skill>/scripts/wiki.py index-section --wiki <wiki> --section "<heading>"`
+   (`--list` lists curated sections with their bounds). When `index-outline.md`
+   is absent, fall back read-only to `index.md` without writing. Read
+   `schema.md` when available, then follow the shared reading contract. List
+   paths with `rg --files` or the catalog tool when necessary.
    `python3 <skill>/scripts/wiki.py catalog --wiki <wiki>` prints a fresh
-   inventory without writing. A missing Python runtime does not prevent
-   reading Markdown through ordinary file tools.
+   inventory without writing, and `outline --wiki <wiki>` previews the outline
+   without writing. A missing Python runtime does not prevent reading Markdown
+   through ordinary file tools.
 4. Cite local wiki pages as `[[page]]` in environments that render wikilinks;
    in ChatGPT use clickable file links or verified repository source URLs.
    Keep the read set scoped to the selected checkout. For current-state

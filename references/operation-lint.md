@@ -149,9 +149,11 @@ Some pages are **intentionally rare-read** — security recipes, incident postmo
 - Does page A say X while page B says Y?
 - Are numbers consistent (test counts, migration numbers, route counts)?
 
-**3. Orphan Pages** — Check index.md:
+**3. Orphan Pages** — Check index.md and generated navigation:
 - Any pages in `{wiki}/` not listed in index.md?
 - Any pages listed in index.md that don't exist?
+- If `index-outline.md` is tracked, run `python3 <skill>/scripts/wiki.py outline --wiki <wiki> --check` to detect missing or drifted outline entries and `[Lstart-Lend]` bounds.
+- If `catalog.json` is tracked, run `python3 <skill>/scripts/wiki.py catalog --wiki <wiki> --check` to validate `catalog.json`, `index.md`, and `index-outline.md` together (including H1/body edits past the 34-byte outline truncation cap).
 
 **4. Missing Cross-References** — For each page:
 - Does `## See also` include all relevant links?

@@ -3749,6 +3749,34 @@ if [ "$(id -u)" != "0" ]; then
   rm -rf "$qf.lockdir" 2>/dev/null || true
 fi
 
+# ---- index-outline.md hook support ----
+echo "=== index-outline.md hooks ===" >&2
+
+outline_fix="$(make_fixture)"
+printf '# Index Outline\n' >"$outline_fix/docs/wiki/index-outline.md"
+outline_out="$(CLAUDE_PROJECT_DIR="$outline_fix" bash "$SESSION_START_HOOK" </dev/null)"
+outline_rc=$?
+assert_eq "session-start: outline present exit 0" "0" "$outline_rc"
+assert_contains "session-start: outline present announces index-outline.md" "$outline_out" "$outline_fix/docs/wiki/index-outline.md"
+assert_contains "session-start: outline present mentions index-outline.md read hint" "$outline_out" "прочитай index-outline.md"
+
+qwen_outline_out="$(QWEN_PROJECT_DIR="$outline_fix" bash "$SESSION_START_QWEN_HOOK" </dev/null)"
+qwen_outline_rc=$?
+assert_eq "session-start-qwen: outline present exit 0" "0" "$qwen_outline_rc"
+assert_contains "session-start-qwen: outline present announces index-outline.md" "$qwen_outline_out" "index-outline.md"
+
+# Symlinked index-outline.md must fall back to index.md.
+outline_sym="$(make_fixture)"
+ln -s "$outline_sym/docs/wiki/index.md" "$outline_sym/docs/wiki/index-outline.md"
+sym_out="$(CLAUDE_PROJECT_DIR="$outline_sym" bash "$SESSION_START_HOOK" </dev/null)"
+assert_contains "session-start: symlinked outline falls back to index.md" "$sym_out" "$outline_sym/docs/wiki/index.md"
+assert_not_contains "session-start: symlinked outline does not announce index-outline.md" "$sym_out" "index-outline.md"
+
+# post-tool-use.sh must exclude index-outline.md from .usage.json.
+ptu_payload="$(printf '{"hook_event_name":"PostToolUse","tool_name":"Read","cwd":"%s","tool_input":{"file_path":"%s/docs/wiki/index-outline.md"}}' "$outline_fix" "$outline_fix")"
+printf '%s' "$ptu_payload" | CLAUDE_PROJECT_DIR="$outline_fix" bash "$POST_TOOL_USE_HOOK" >/dev/null 2>&1
+assert_not_contains "post-tool-use: index-outline.md excluded from .usage.json" "$(cat "$outline_fix/docs/wiki/.usage.json")" "index-outline.md"
+
 # ---- summary ----
 echo "" >&2
 echo "pass: $PASS  fail: $FAIL" >&2

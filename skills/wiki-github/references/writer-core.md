@@ -34,14 +34,17 @@ branch from repository metadata instead of guessing master/main.
    Preserve/inherit protection when an explicitly authorized restructure moves
    protected content. Missing telemetry cannot erase durable protection.
 4. Update curated navigation and cross-links as needed. If catalog generation
-   is enabled, regenerate `catalog.json` and the managed block in `index.md`
-   from the proposed final tree. The managed block lists every knowledge page
-   at an exact path; preserve manual prose/categories outside its markers.
-   Do not hand-invent hashes, sizes or section ranges. The bundled
-   `scripts/wiki.py catalog --wiki <path> --write` performs regeneration when
-   an execution environment is available. Never claim that a stale catalog
-   was validated. If deterministic generation cannot run, prepare the edits
-   and identify that outstanding check in the PR; do not remove a CI gate.
+   is enabled, regenerate `catalog.json`, the managed block in `index.md`, and
+   `index-outline.md` from the proposed final tree. The managed block lists
+   every knowledge page at an exact path; preserve manual prose/categories
+   outside its markers. Do not hand-invent hashes, sizes or section ranges. The
+   bundled `scripts/wiki.py catalog --wiki <path> --write` regenerates all
+   three files together when an execution environment is available;
+   `scripts/wiki.py outline --wiki <path> --write` updates only
+   `index-outline.md` without modifying `index.md` or creating `catalog.json`.
+   Never claim that a stale catalog or outline was validated. If deterministic
+   generation cannot run, prepare the edits and identify that outstanding check
+   in the PR; do not remove a CI gate.
 5. Append a concise entry to `log.md` following its existing convention. Keep
    one entry for the logical change, not each tool call. Handle existing log
    rotation conventions; do not create telemetry or install hooks remotely.
@@ -50,8 +53,8 @@ branch from repository metadata instead of guessing master/main.
 
 Review the complete diff: intended files only, no source-text loss, valid
 frontmatter/JSON, real link targets, protection respected, current/history
-distinction preserved. Run repository checks and catalog `--check` when
-available. Distinguish checks run from checks still pending.
+distinction preserved. Run repository checks, `outline --check`, and catalog
+`--check` when available. Distinguish checks run from checks still pending.
 
 The adapter publishes the changes against the base snapshot and verifies the
 result. Report what changed, the PR/commit or local diff, checks performed,

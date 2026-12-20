@@ -660,6 +660,12 @@ legacy_spelling="крихт""аліз"
 grep -rqi "$legacy_spelling" "$ROOT/SKILL.md" "$ROOT/README.md" "$ROOT/references/" "$ROOT/tests/scenarios/" &&
   fail "use «кристалізація» — the inherited misspelling must not appear in skill or scenario text (r8)"
 
+# Lightweight index outline contract guards (issue #36).
+for f in SKILL.md references/reader-core.md references/local-reader.md references/writer-core.md references/wiki-maintenance.md skills/wiki-github/SKILL.md hooks/session-start.sh; do
+  grep -q 'index-outline.md' "$ROOT/$f" || fail "$f must reference index-outline.md"
+done
+python3 "$ROOT/scripts/build_skill.py" --check || fail "build_skill.py --check failed"
+
 # Wire the executable hooks test suite into the project gate — it must run
 # as the last step so all of the above static guards fail fast first.
 bash "$ROOT/tests/hooks/run.sh" || fail "hooks executable tests failed"

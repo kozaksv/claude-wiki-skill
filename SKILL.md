@@ -49,16 +49,21 @@ Translate reference tool names to available equivalents; do not invent tools.
 
 ## Session-Start Contract
 
-1. **READ FIRST:** read the complete wiki index, then relevant topic pages
-   before a wiki-backed answer. Follow the shared reader contract for ranges,
-   truncation, current rules, historical incidents and correction notices.
+1. **READ FIRST:** when `index-outline.md` is present, read it first, pick
+   the relevant curated section(s), and read only those `[Lstart-Lend]` ranges
+   of `index.md` (or via `scripts/wiki.py index-section`), then read the
+   relevant topic pages before a wiki-backed answer. When `index-outline.md` is
+   absent, fall back read-only to the complete `index.md` with no writes.
+   Follow the shared reader contract for ranges, truncation, current rules,
+   historical incidents and correction notices.
 2. **CITE:** support project claims with sources actually read. Use wikilinks
    where rendered, clickable file/GitHub links in ChatGPT. Identify inferences
    and sources outside the wiki.
 3. **NO MEMORY-FIRST:** memory and an index marker are not source evidence.
    A legacy `WIKI INDEX (hook-injected)` block may have been truncated by the
    host. A new `WIKI DISCOVERY (hook)` block supplies a path only. Neither
-   satisfies READ FIRST; explicitly read the index.
+   satisfies READ FIRST; explicitly read `index-outline.md` (plus the selected
+   `index.md` section) or fall back to `index.md` when absent.
 4. **GAPS:** an index omission is not proof that no page exists. Check actual
    paths before declaring a gap; distinguish a failed read from absence.
 

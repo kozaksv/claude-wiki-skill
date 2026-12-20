@@ -40,13 +40,16 @@ Cyrillic OK. Spaces → `-`. Forbidden: `/\?*<>:|`, quotes, dots (except before 
 | File | Purpose | Format |
 |------|---------|--------|
 | `{wiki}/index.md` | Curated navigation plus generated exact-path block when enabled | Manual categories / generated Markdown links |
+| `{wiki}/index-outline.md` | Lightweight path-title outline with `[Lstart-Lend]` ranges into `index.md` | Generated deterministically by `scripts/wiki.py outline` / `catalog`; excluded from `page_path` |
 | `{wiki}/catalog.json` | Deterministic path, hash, size and section-range inventory | Generated format version 1; see wiki-maintenance.md |
 | `{wiki}/policy.json` | Durable shared page protection | Tracked policy version 1; see writer-core.md |
 | `{wiki}/history/*.md` | Dated incidents and superseded guidance | Backlink to the stable current topic page |
 | `{wiki}/log.md` | Live chronological log of recent operations (soft cap ~2000 lines, see `## Log Rotation`) | `## [YYYY-MM-DD] operation \| Subject` + optional `touched: [[page-a]], [[page-b]]` line for searchability. Optional `## Archived` section at the top lists rotated shards. |
 | `{wiki}/log/{YYYY-MM-DD}_to_{YYYY-MM-DD}.md` | Archived log shards (rotated out of `log.md`) | Same entry format as `log.md`. Created lazily on first rotation; date range derived from peeled entries, not calendar boundaries. |
 
-**Read `index.md` FIRST** for any wiki operation — it's your map.
+**Read `index-outline.md` FIRST** (when present) and fetch only the selected
+`[Lstart-Lend]` section(s) of `index.md`; fall back read-only to `index.md`
+when `index-outline.md` is absent.
 
 ## Log Rotation
 
