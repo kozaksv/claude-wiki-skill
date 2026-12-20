@@ -256,11 +256,11 @@ class WikiTests(unittest.TestCase):
         self.write("concepts/tail.md", "# Tail\n")
         self.write("concepts/unlisted.md", "# Unlisted page\n")
         self.write("standalone.md", "# Standalone\n")
-        self.write("index-outline.md", "# stale\n")
+        self.write("index-outline.md", "# Index Outline\nstale\n")
 
         self.assertNotIn("index-outline.md", self.wiki.pages())
         preview = self.cli("outline").stdout
-        self.assertEqual((self.root / "index-outline.md").read_text(), "# stale\n")
+        self.assertEqual((self.root / "index-outline.md").read_text(), "# Index Outline\nstale\n")
         self.assertIn("## Concepts [L3-L8]\n", preview)
         self.assertIn("### Arch [L5-L6]\nconcepts/foo.md: деталі\n", preview)
         self.assertNotIn("### Empty", preview)
@@ -396,6 +396,36 @@ class WikiTests(unittest.TestCase):
         self.cli("split-history", "--page", "concepts/topic.md", "--heading", "History",
                  "--destination", "history/topic.md", "--write")
         self.assertTrue((self.root / "index-outline.md").is_file())
+        self.cli("outline", "--check")
+        self.cli("catalog", "--check")
+
+    def test_outline_write_refuses_existing_user_or_protected_page(self):
+        self.history_source()
+        user_content = "# User Outline Page\n\nImportant handwritten notes.\n"
+        self.write("index-outline.md", user_content)
+
+        # All three write paths must refuse overwriting a non-managed outline.
+        self.cli("outline", "--write", ok=False)
+        self.cli("catalog", "--write", ok=False)
+        self.cli("split-history", "--page", "concepts/topic.md", "--heading", "History",
+                 "--destination", "history/topic.md", "--write", ok=False)
+        self.assertEqual((self.root / "index-outline.md").read_text(encoding="utf-8"), user_content)
+        self.assertFalse((self.root / "history/topic.md").exists())
+
+        # A managed outline marked protected in policy.json or .usage.json is also refused.
+        self.write("index-outline.md", "# Index Outline\n")
+        self.write("policy.json", json.dumps({"version": 1, "pages": {"index-outline.md": {"protected": True}}}))
+        self.cli("outline", "--write", ok=False)
+        self.cli("catalog", "--write", ok=False)
+        (self.root / "policy.json").unlink()
+
+        self.write(".usage.json", json.dumps({"index-outline.md": {"pinned": True}}))
+        self.cli("outline", "--write", ok=False)
+        (self.root / ".usage.json").unlink()
+
+        # Once ownership is clear (managed header, not protected), updates succeed.
+        self.cli("outline", "--write")
+        self.cli("catalog", "--write")
         self.cli("outline", "--check")
         self.cli("catalog", "--check")
 

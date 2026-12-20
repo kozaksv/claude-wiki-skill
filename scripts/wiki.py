@@ -483,6 +483,39 @@ def select_index_section(index_text, query):
     return "\n".join(lines[selected["start_line"] - 1 : selected["end_line"]]) + "\n"
 
 
+def ensure_outline_writable(wiki):
+    pol = read_json(wiki, POLICY, {"pages": {}})
+    pages = pol.get("pages") if isinstance(pol, dict) else None
+    pol_rec = pages.get(OUTLINE) if isinstance(pages, dict) else None
+    if isinstance(pol_rec, dict) and pol_rec.get("protected") is True:
+        raise WikiError(
+            f"Protected existing {OUTLINE}; rename or migrate it before writing the generated outline"
+        )
+    usage = read_json(wiki, ".usage.json", {})
+    usage_rec = usage.get(OUTLINE) if isinstance(usage, dict) else None
+    if isinstance(usage_rec, dict) and (usage_rec.get("protected") is True or usage_rec.get("pinned") is True):
+        raise WikiError(
+            f"Protected legacy {OUTLINE}; rename or migrate it before writing the generated outline"
+        )
+    try:
+        raw = wiki.read(OUTLINE)
+    except FileNotFoundError:
+        return
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeError:
+        raise WikiError(
+            f"Existing {OUTLINE} is not a managed outline (non-UTF-8); "
+            "rename or migrate it before writing the generated outline"
+        )
+    if text == "# Index Outline" or text.startswith("# Index Outline\n") or text.startswith("# Index Outline\r\n"):
+        return
+    raise WikiError(
+        f"Existing {OUTLINE} is not a managed outline (missing '# Index Outline' header); "
+        "rename or migrate it before writing the generated outline"
+    )
+
+
 def policy(wiki):
     data = read_json(wiki, POLICY, {"version": 1, "pages": {}})
     if type(data.get("version")) is not int or data["version"] != 1 or not isinstance(data.get("pages"), dict):
@@ -600,6 +633,7 @@ def main(argv=None):
                         if actual != expected:
                             raise WikiError(f"Stale {name}; run catalog --wiki {wiki.root} --write")
                 else:
+                    ensure_outline_writable(wiki)
                     write_batch(wiki, changes)
             else:
                 sys.stdout.buffer.write(json_bytes(data))
@@ -617,6 +651,7 @@ def main(argv=None):
                 if actual != expected:
                     raise WikiError(f"Stale {OUTLINE}; run outline --wiki {wiki.root} --write")
             elif args.write:
+                ensure_outline_writable(wiki)
                 write_batch(wiki, {OUTLINE: expected})
             else:
                 sys.stdout.buffer.write(expected)
@@ -647,6 +682,7 @@ def main(argv=None):
         else:
             changes = split_history(wiki, args.page, args.heading, args.destination)
             if args.write:
+                ensure_outline_writable(wiki)
                 original_index = wiki.read("index.md").decode("utf-8")
                 data = catalog(wiki, changes)
                 updated_index = generated_index(original_index, data)
