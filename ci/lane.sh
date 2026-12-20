@@ -13,12 +13,17 @@ trap 'rm -rf "$WT"' EXIT
 body=$WT/body rc=0
 
 run_step() {
+  set -o pipefail
   mkdir -p "$WT/repo" "$WT/home" "$WT/tmp" || return 1
-  if [ -e "$R/.git" ] && git -C "$R" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  if [ -e "$R/.git" ]; then
     tar -C "$R" -cf - .git | tar -C "$WT/repo" -xf - || return 1
-    git -C "$R" ls-files -z --cached --others --exclude-standard | tar -C "$R" --null -T - -cf - | tar -C "$WT/repo" -xf - || return 1
+    if git -c "safe.directory=$R" -C "$R" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+      git -c "safe.directory=$R" -C "$R" ls-files -z --cached --others --exclude-standard | tar -C "$R" --null -T - -cf - | tar -C "$WT/repo" -xf - || return 1
+    else
+      tar -C "$R" --exclude='.git' -cf - . | tar -C "$WT/repo" -xf - || return 1
+    fi
   else
-    tar -C "$R" --exclude='.git' -cf - . | tar -C "$WT/repo" -xf - || return 1
+    tar -C "$R" -cf - . | tar -C "$WT/repo" -xf - || return 1
   fi
   cd "$WT/repo" || return 1
   export HOME="$WT/home" TMPDIR="$WT/tmp" CI=1 NO_COLOR=1 GIT_CONFIG_NOSYSTEM=1
@@ -42,15 +47,18 @@ case "${1:-} $#" in
     echo "lane.sh --one: невідома справа: $cmd" > "$body"; rc=1;;
 esac
 
-size=$(wc -c < "$body")
+size=$(wc -c < "$body") || exit 2
 if [ "$size" -gt 900000 ]; then
-  head -c 300000 "$body" | sed '$d' > "$WT/head"
-  tail -c 600000 "$body" | sed '1d' > "$WT/tail"
-  cut=$((size - $(wc -c < "$WT/head") - $(wc -c < "$WT/tail")))
-  { cat "$WT/head"; echo "обрізано $cut байтів"; cat "$WT/tail"; } > "$FP_GATE_TMP/$idx.out"
+  {
+    set -o pipefail
+    head -c 300000 "$body" | sed '$d' > "$WT/head" &&
+    tail -c 600000 "$body" | sed '1d' > "$WT/tail"
+  } || exit 2
+  cut=$((size - $(wc -c < "$WT/head") - $(wc -c < "$WT/tail"))) || exit 2
+  { cat "$WT/head"; echo "обрізано $cut байтів"; cat "$WT/tail"; } > "$FP_GATE_TMP/$idx.out" || exit 2
 else
-  cp "$body" "$FP_GATE_TMP/$idx.out"
+  cp "$body" "$FP_GATE_TMP/$idx.out" || exit 2
 fi
-echo $(( $(date +%s) - T0 )) > "$FP_GATE_TMP/$idx.sec"
-echo "$rc" > "$FP_GATE_TMP/$idx.rc.tmp" && mv "$FP_GATE_TMP/$idx.rc.tmp" "$FP_GATE_TMP/$idx.rc"
+echo $(( $(date +%s) - T0 )) > "$FP_GATE_TMP/$idx.sec" || exit 2
+echo "$rc" > "$FP_GATE_TMP/$idx.rc.tmp" && mv "$FP_GATE_TMP/$idx.rc.tmp" "$FP_GATE_TMP/$idx.rc" || exit 2
 exit 0
